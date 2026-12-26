@@ -39,13 +39,16 @@ export function exportExcel(rows, opts = {}) {
   XLSX.writeFile(wb, fileName("xlsx", opts.name));
 }
 
-export function exportPDF(rows, stats) {
-  const { head, body } = toTableData(rows);
+// opts: { columns, name, title, summary } to export a list instead of the comparison (stats unused then).
+export function exportPDF(rows, stats, opts = {}) {
+  const { head, body } = toTableData(rows, opts.columns);
+  // The built-in PDF font has no rupee sign.
+  const pdfText = (s) => s.replace(/₹/g, "Rs ");
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a3" });
   doc.setFontSize(14);
-  doc.text(TITLE, 30, 30);
+  doc.text(pdfText(opts.title || TITLE), 30, 30);
   doc.setFontSize(9);
-  doc.text(summaryLine(stats), 30, 46);
+  doc.text(opts.summary || summaryLine(stats), 30, 46);
   autoTable(doc, {
     head: [head],
     body,
@@ -54,11 +57,11 @@ export function exportPDF(rows, stats) {
     headStyles: { fillColor: [35, 35, 35] },
     margin: { left: 20, right: 20 },
   });
-  doc.save(fileName("pdf"));
+  doc.save(fileName("pdf", opts.name));
 }
 
-export async function exportWord(rows, stats) {
-  const { head, body } = toTableData(rows);
+export async function exportWord(rows, stats, opts = {}) {
+  const { head, body } = toTableData(rows, opts.columns);
   const cell = (text, bold = false) =>
     new TableCell({ children: [new Paragraph({ children: [new TextRun({ text, bold, size: 14 })] })] });
   const table = new Table({
@@ -73,12 +76,12 @@ export async function exportWord(rows, stats) {
       {
         properties: { page: { size: { orientation: PageOrientation.LANDSCAPE }, margin: { top: 500, bottom: 500, left: 400, right: 400 } } },
         children: [
-          new Paragraph({ text: TITLE, heading: HeadingLevel.HEADING_1 }),
-          new Paragraph({ text: summaryLine(stats) }),
+          new Paragraph({ text: opts.title || TITLE, heading: HeadingLevel.HEADING_1 }),
+          new Paragraph({ text: opts.summary || summaryLine(stats) }),
           table,
         ],
       },
     ],
   });
-  saveAs(await Packer.toBlob(doc), fileName("docx"));
+  saveAs(await Packer.toBlob(doc), fileName("docx", opts.name));
 }

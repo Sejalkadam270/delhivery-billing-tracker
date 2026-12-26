@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Header from "./components/Header.jsx";
-import Overview from "./components/Overview.jsx";
+import SummaryStrip from "./components/SummaryStrip.jsx";
 import FormulaBar from "./components/FormulaBar.jsx";
 import AwbDetail from "./components/AwbDetail.jsx";
-import ResultsTable from "./components/ResultsTable.jsx";
+import AwbTable from "./components/AwbTable.jsx";
 import ListSection from "./components/ListSection.jsx";
 import RateCardView from "./components/RateCardView.jsx";
 import { readFileRows } from "./lib/fileReader.js";
 import { readBilling } from "./lib/sheets.js";
 import { buildProductMap } from "./lib/products.js";
 import { compareShipments, DEFAULT_SETTINGS } from "./lib/calc.js";
-import { MULTIPLE_COLUMNS, UNMATCHED_COLUMNS } from "./lib/columns.js";
+import { MULTIPLE_COLUMNS } from "./lib/columns.js";
 
 export default function App() {
   const [billing, setBilling] = useState(null); // { name, rows }
@@ -61,7 +61,7 @@ export default function App() {
     <div className="shell">
       <Header crm={crm} onSync={fetchCrm} />
       <main className="app">
-      <Overview billing={billing} onFile={loadBilling} crm={crm} onFetch={fetchCrm} stats={result && result.stats} />
+      <SummaryStrip billing={billing} onFile={loadBilling} crm={crm} onSync={fetchCrm} stats={result && result.stats} />
 
       {error && <div className="error">{error}</div>}
 
@@ -69,7 +69,8 @@ export default function App() {
 
       {result ? (
         <>
-          <ResultsTable rows={result.rows} stats={result.stats} onSelect={(r) => setSelectedAwb(r.awb)} />
+          <AwbTable result={result} onSelect={(r) => setSelectedAwb(r.awb)} />
+          <div className="stack sections">
           <ListSection
             title={`Multiple products / quantity: total above ₹${result.stats.multipleLimit}`}
             note="Shipments with more than one product or a quantity (x2, (2)…), billed total above the limit. Not compared yet."
@@ -84,13 +85,7 @@ export default function App() {
             columns={MULTIPLE_COLUMNS}
             exportName="multiple-up-to-limit"
           />
-          <ListSection
-            title="Not found in CRM"
-            note="Single-product shipments whose item name has no matching CRM product (or the product has no weight). Fix the name in CRM, then click Refresh from CRM."
-            rows={result.unmatched}
-            columns={UNMATCHED_COLUMNS}
-            exportName="not-in-crm"
-          />
+          </div>
         </>
       ) : (
         <div className="empty">
