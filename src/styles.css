@@ -94,7 +94,8 @@ button.outline:hover { border-color: var(--primary); color: var(--primary); }
 .chips { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; background: #f3f4f8; border-radius: 999px; padding: 5px 12px; font-size: 12.5px; color: #374151; }
 .chip input { border: 0; background: transparent; font: inherit; font-weight: 700; color: var(--text); padding: 0; min-width: 2ch; outline: none; }
-.chip input::-webkit-inner-spin-button { display: none; }
+.chip input { appearance: textfield; -moz-appearance: textfield; text-align: right; }
+.chip input::-webkit-inner-spin-button, .chip input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .chip span { font-weight: 700; color: var(--text); }
 .chip:focus-within { box-shadow: 0 0 0 2px var(--primary-soft), inset 0 0 0 1px var(--primary); }
 

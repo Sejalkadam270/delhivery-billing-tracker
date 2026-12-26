@@ -22,7 +22,7 @@ export default function FormulaBar({ value, onChange }) {
               step={f.step}
               min="0"
               value={value[f.key]}
-              style={{ width: `${String(value[f.key]).length + 2}ch` }}
+              style={{ width: `${String(value[f.key]).length + 0.6}ch` }}
               onChange={(e) => onChange({ ...value, [f.key]: Number(e.target.value) || 0 })}
             />
             {f.suffix && <span>{f.suffix}</span>}
