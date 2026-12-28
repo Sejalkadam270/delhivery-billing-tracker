@@ -6,6 +6,7 @@ import AwbDetail from "./components/AwbDetail.jsx";
 import AwbTable from "./components/AwbTable.jsx";
 import ListSection from "./components/ListSection.jsx";
 import RateCardView from "./components/RateCardView.jsx";
+import { useCompact } from "./lib/useCompact.js";
 import { readFileRows } from "./lib/fileReader.js";
 import { readBilling } from "./lib/sheets.js";
 import { buildProductMap } from "./lib/products.js";
@@ -13,16 +14,18 @@ import { compareShipments, DEFAULT_SETTINGS } from "./lib/calc.js";
 import { MULTIPLE_COLUMNS } from "./lib/columns.js";
 
 export default function App() {
+  const compact = useCompact(); // tablet and phone: the list ends at the pager
   const [billing, setBilling] = useState(null); // { name, rows }
   const [crm, setCrm] = useState({ state: "idle", products: [], fetchedAt: null, error: "" });
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [error, setError] = useState("");
-  const [selectedAwb, setSelectedAwb] = useState(null);
-  const closeDetail = useCallback(() => setSelectedAwb(null), []);
+  const [selectedIndex, setSelectedIndex] = useState(null);
+  const closeDetail = useCallback(() => setSelectedIndex(null), []);
 
   async function loadBilling(file) {
     setError("");
     try {
+      setSelectedIndex(null);
       setBilling({ name: file.name, rows: readBilling(await readFileRows(file)) });
     } catch (e) {
       setBilling(null);
@@ -54,8 +57,8 @@ export default function App() {
     [billing, crm.state, productMap, settings]
   );
 
-  // Look the row up by AWB so the panel follows changes to the rates.
-  const selectedRow = result && selectedAwb ? result.rows.find((r) => r.awb === selectedAwb) : null;
+  // Look the row up by position (an AWB can repeat) so the panel follows changes to the rates.
+  const selectedRow = result && selectedIndex != null ? result.rows[selectedIndex] : null;
 
   return (
     <div className="shell">
@@ -69,7 +72,8 @@ export default function App() {
 
       {result ? (
         <>
-          <AwbTable result={result} onSelect={(r) => setSelectedAwb(r.awb)} />
+          <AwbTable result={result} onSelect={(r) => setSelectedIndex(r.rowIndex)} />
+          {!compact && (
           <div className="stack sections">
           <ListSection
             title={`Multiple products / quantity: total above ₹${result.stats.multipleLimit}`}
@@ -86,6 +90,7 @@ export default function App() {
             exportName="multiple-up-to-limit"
           />
           </div>
+          )}
         </>
       ) : (
         <div className="empty">

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cardFreight, estimateTotal, servicesFor, compareShipments, explainSlabs, totalBreakdown } from "../src/lib/calc.js";
-import { clean, toNum, readBilling } from "../src/lib/sheets.js";
+import { clean, toNum, toDate, readBilling } from "../src/lib/sheets.js";
 import { normName, classifyItem, buildProductMap } from "../src/lib/products.js";
 
 test("charge type by status", () => {
@@ -185,4 +185,13 @@ test("totalBreakdown: lines add up to estimateTotal", () => {
   assert.equal(t.gst, 98.64);
   assert.equal(t.total, 646.66);
   assert.equal(t.total, estimateTotal(534));
+});
+
+test("toDate: pickup dates", () => {
+  assert.equal(toDate("11/26/2026"), "2026-11-26");
+  assert.equal(toDate("12/1/26"), "2026-12-01");
+  assert.equal(toDate("26/11/2026"), "2026-11-26");
+  assert.equal(toDate("2026-11-26 10:00"), "2026-11-26");
+  assert.equal(toDate("46352"), "2026-11-26");
+  assert.equal(toDate(""), "");
 });

@@ -130,6 +130,10 @@ export function compareShipments(billing, productMap, settings = DEFAULT_SETTING
       zone: b.zone,
       chargedWeight: b.chargedWeight,
       declaredWeight: declared,
+      length: product.length ?? null, // cm, for the claim sheet
+      width: product.width ?? null,
+      height: product.height ?? null,
+      date: b.date,
       weightDiff: b.chargedWeight == null ? null : round2(b.chargedWeight - declared),
       billedFreight: b.billedFreight,
       cardCharged: atCharged ? atCharged.amount : null,

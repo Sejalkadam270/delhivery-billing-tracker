@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
-import { COLUMNS, MULTIPLE_COLUMNS, UNMATCHED_COLUMNS } from "../lib/columns.js";
+import { COLUMNS, MULTIPLE_COLUMNS } from "../lib/columns.js";
 import { ZONES } from "../lib/rateCard.js";
 import { servicesFor } from "../lib/calc.js";
 import { exportCSV, exportExcel, exportPDF, exportWord } from "../lib/exporters.js";
+import { exportClaimsCSV, exportClaimsExcel, exportClaimsPDF, exportClaimsWord } from "../lib/claims.js";
 import ExportMenu from "./ExportMenu.jsx";
+import AwbCards from "./AwbCards.jsx";
+import { useCompact } from "../lib/useCompact.js";
 import { Cell, inRange, RANGES } from "./TableControls.jsx";
 
 const PAGE_SIZE = 25;
 const column = (key, label) => ({ ...COLUMNS.find((c) => c.key === key), ...(label && { label }) });
 
-// On-screen columns. Exports keep the full column sets from lib/columns.js.
+// On-screen columns. Downloads use the claim format in lib/claims.js.
 const SCREEN = [
   column("awb", "AWB No."),
+  column("date", "Pickup Date"),
   column("product"),
   column("status"),
   column("chargeType"),
@@ -27,8 +31,6 @@ const SCREEN = [
   column("billedTotal", "Total"),
   column("diffTotal", "Total Diff"),
 ];
-
-const ALL_EXPORT = [{ key: "category", label: "Category", fmt: (v) => v || "" }, ...COLUMNS];
 
 /** Page numbers with "…" gaps: 1 2 3 … 46 */
 function pageList(current, total) {
@@ -48,10 +50,11 @@ export default function AwbTable({ result, onSelect }) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [sort, setSort] = useState({ key: "diffTotal", dir: -1 });
   const [page, setPage] = useState(1);
+  const compact = useCompact();
 
   // Every AWB in one list. Shipments that were not compared have no rate-card values.
   const groups = useMemo(() => {
-    const matched = result.rows.map((r) => ({ ...r, category: "Matched" }));
+    const matched = result.rows.map((r, rowIndex) => ({ ...r, rowIndex, category: "Matched" }));
     const extend = (list, category) =>
       list.map((r) => ({ ...r, category, product: r.item, chargeType: servicesFor(r.status).join(" + ") }));
     const multiple = extend([...result.multipleHigh, ...result.multipleLow], "Multiple products");
@@ -81,25 +84,28 @@ export default function AwbTable({ result, onSelect }) {
   const source = groups[tab];
   const statuses = useMemo(() => [...new Set(groups.all.map((r) => r.status))].sort(), [groups]);
 
-  const visible = useMemo(() => {
+  // Search, zone and status; the price range is applied separately.
+  const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = source.filter(
-      (r) =>
+    return (r) =>
         (!q ||
           r.awb.toLowerCase().includes(q) ||
           String(r.product || "").toLowerCase().includes(q) ||
           String(r.status || "").toLowerCase().includes(q)) &&
         (!zone || String(r.zone).trim().toUpperCase() === zone) &&
-        (!status || r.status === status) &&
-        inRange(r[priceKey], min, max)
-    );
+        (!status || r.status === status);
+  }, [search, zone, status]);
+
+  const visible = useMemo(() => {
+    const list = source.filter((r) => matches(r) && inRange(r[priceKey], min, max));
     const { key, dir } = sort;
     return list.sort((a, b) => {
       const x = a[key], y = b[key];
-      if (x == null || y == null) return (x == null) - (y == null); // blanks last
+      const noX = x == null || x === "", noY = y == null || y === "";
+      if (noX || noY) return noX - noY; // blanks last
       return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * dir;
     });
-  }, [source, search, zone, status, priceKey, min, max, sort]);
+  }, [source, matches, priceKey, min, max, sort]);
 
   useEffect(() => setPage(1), [tab, search, zone, status, min, max, sort]);
 
@@ -121,20 +127,38 @@ export default function AwbTable({ result, onSelect }) {
 
   const tabLabel = TABS.find((t) => t.id === tab).label;
 
-  // Exports contain every filtered row, not only the current page.
-  function exportAs(run, isDocument) {
-    const columns =
-      tab === "multiple" ? MULTIPLE_COLUMNS : tab === "unmatched" ? UNMATCHED_COLUMNS : tab === "all" ? ALL_EXPORT : COLUMNS;
-    const sum = (key) => visible.reduce((s, r) => s + Math.max(0, r[key] || 0), 0);
-    const opts = {
-      columns,
-      name: { all: "all-awbs", over: "overcharged", matched: "matched", multiple: "multiple", unmatched: "not-in-crm" }[tab],
-      title: `Delhivery Billing Tracker - ${tabLabel}`,
-      summary: compared
-        ? `Shipments: ${visible.length} | Extra freight: Rs ${sum("diffFreight").toFixed(2)} | Extra total: Rs ${sum("diffTotal").toFixed(2)}`
-        : `Shipments: ${visible.length} | Billed total: Rs ${sum("billedTotal").toFixed(2)}`,
-    };
-    return isDocument ? run(visible, null, opts) : run(visible, opts);
+  const selects = (
+    <>
+      <select value={zone} onChange={(e) => setZone(e.target.value)} aria-label="Zone">
+        <option value="">All zones</option>
+        {ZONES.map((z) => (
+          <option key={z}>{z}</option>
+        ))}
+      </select>
+      <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">
+        <option value="">All statuses</option>
+        {statuses.map((s) => (
+          <option key={s}>{s}</option>
+        ))}
+      </select>
+    </>
+  );
+
+  // Downloads contain every filtered row, not only the current page.
+  // They use the Delhivery claim format: overcharged shipments, then those not in CRM.
+  // The Multiple Products list has no single weight or size to claim, so it keeps the plain list.
+  function exportClaims(claimRun, listRun, isDocument) {
+    if (tab === "multiple") {
+      const opts = {
+        columns: MULTIPLE_COLUMNS,
+        name: "multiple",
+        title: `Delhivery Billing Tracker - ${tabLabel}`,
+        summary: `Shipments: ${visible.length} | Billed total: Rs ${visible.reduce((s, r) => s + (r.billedTotal || 0), 0).toFixed(2)}`,
+      };
+      return isDocument ? listRun(visible, null, opts) : listRun(visible, opts);
+    }
+    if (tab === "unmatched") return claimRun(null, visible);
+    return claimRun(visible.filter((r) => r.overcharged), groups.unmatched.filter(matches));
   }
 
   return (
@@ -162,16 +186,38 @@ export default function AwbTable({ result, onSelect }) {
         </div>
 
         <div className="filter-menu">
-          <button className={`filter-btn ${min !== "" || max !== "" ? "on" : ""}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}>
+          <button className={`filter-btn ${min !== "" || max !== "" || (compact && (zone || status)) ? "on" : ""}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M3 4h18l-7 8v6l-4 2v-8z" />
             </svg>
-            Filter
+            <span className="filter-text">Filter</span>
           </button>
           {filterOpen && (
             <>
               <div className="backdrop" onClick={() => setFilterOpen(false)} />
               <div className="popover">
+                {compact && (
+                  <>
+                    <strong>Zone and status</strong>
+                    <div className="pop-selects">{selects}</div>
+                    <strong>Sort by</strong>
+                    <select
+                      value={`${sort.key}:${sort.dir}`}
+                      onChange={(e) => {
+                        const [key, dir] = e.target.value.split(":");
+                        setSort({ key, dir: Number(dir) });
+                      }}
+                      aria-label="Sort by"
+                    >
+                      <option value="diffTotal:-1">Overcharge: high to low</option>
+                      <option value="diffTotal:1">Overcharge: low to high</option>
+                      <option value="billedTotal:-1">Billed total: high to low</option>
+                      <option value="billedTotal:1">Billed total: low to high</option>
+                      <option value="date:-1">Pickup date: newest first</option>
+                      <option value="date:1">Pickup date: oldest first</option>
+                    </select>
+                  </>
+                )}
                 <strong>{priceLabel} (₹)</strong>
                 <div className="range">
                   <span className="rs">₹</span>
@@ -192,35 +238,35 @@ export default function AwbTable({ result, onSelect }) {
           )}
         </div>
 
-        <select value={zone} onChange={(e) => setZone(e.target.value)}>
-          <option value="">All zones</option>
-          {ZONES.map((z) => (
-            <option key={z}>{z}</option>
-          ))}
-        </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
-          {statuses.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        <label className="switch">
-          <input type="checkbox" checked={tab === "over"} onChange={(e) => changeTab(e.target.checked ? "over" : "all")} />
-          <span className="track" />
-          Show overcharged only
-        </label>
+        {!compact && (
+          <>
+            {selects}
+            <label className="switch">
+              <input type="checkbox" checked={tab === "over"} onChange={(e) => changeTab(e.target.checked ? "over" : "all")} />
+              <span className="track" />
+              Show overcharged only
+            </label>
+          </>
+        )}
         <ExportMenu
+          label={compact ? "Export" : undefined}
           items={[
-            { label: "CSV", run: () => exportAs(exportCSV) },
-            { label: "Excel", run: () => exportAs(exportExcel) },
-            { label: "PDF", run: () => exportAs(exportPDF, true) },
-            { label: "Word", run: () => exportAs(exportWord, true) },
+            { label: "CSV", run: () => exportClaims(exportClaimsCSV, exportCSV) },
+            { label: "Excel", run: () => exportClaims(exportClaimsExcel, exportExcel) },
+            { label: "PDF", run: () => exportClaims(exportClaimsPDF, exportPDF, true) },
+            { label: "Word", run: () => exportClaims(exportClaimsWord, exportWord, true) },
           ]}
         />
       </div>
 
       <div className="stack">
-        <section className="panel awb-table">
+        <section className={compact ? "awb-list" : "panel awb-table"}>
+          {compact ? (
+            <>
+              <AwbCards rows={shown} onSelect={onSelect} />
+              {visible.length === 0 && <div className="empty">No rows match.</div>}
+            </>
+          ) : (
           <div className="table-wrap">
             <table>
               <thead>
@@ -252,7 +298,17 @@ export default function AwbTable({ result, onSelect }) {
             </table>
             {visible.length === 0 && <div className="empty">No rows match.</div>}
           </div>
+          )}
 
+          {compact ? (
+            <div className="pager">
+              <span>Page {current} of {pages}</span>
+              <span className="pages">
+                <button onClick={() => setPage(current - 1)} disabled={current === 1}>‹ Previous</button>
+                <button className="next" onClick={() => setPage(current + 1)} disabled={current === pages}>Next ›</button>
+              </span>
+            </div>
+          ) : (
           <div className="pager">
             <span>
               Showing {visible.length ? start + 1 : 0} - {start + shown.length} of {visible.length.toLocaleString("en-IN")} AWBs
@@ -270,6 +326,7 @@ export default function AwbTable({ result, onSelect }) {
               <button onClick={() => setPage(current + 1)} disabled={current === pages} aria-label="Next page">›</button>
             </span>
           </div>
+          )}
         </section>
       </div>
     </>

@@ -15,6 +15,7 @@ export default function RateCardView() {
   return (
     <details className="list-section ratecard">
       <summary className="toggle">Rate card applied (Delhivery email • cheapest slab applied)</summary>
+      <div className="table-wrap">
       <table>
         <thead>
           <tr>
@@ -35,6 +36,7 @@ export default function RateCardView() {
           ))}
         </tbody>
       </table>
+      </div>
     </details>
   );
 }

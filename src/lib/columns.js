@@ -2,9 +2,14 @@
 const money = (v) => (v == null ? "" : Number(v).toFixed(2));
 const num = (v) => (v == null ? "" : String(v));
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-11-26" -> "26 Nov 2026" */
+export const fmtDate = (v) => (v ? `${v.slice(8, 10)} ${MONTHS[Number(v.slice(5, 7)) - 1]} ${v.slice(0, 4)}` : "");
+
 /** Main comparison (single-product shipments). */
 export const COLUMNS = [
   { key: "awb", label: "AWB", fmt: num },
+  { key: "date", label: "Pickup date", fmt: fmtDate },
   { key: "product", label: "Product (CRM)", fmt: num },
   { key: "status", label: "Status", fmt: num },
   { key: "chargeType", label: "Type", fmt: num },
@@ -24,6 +29,7 @@ export const COLUMNS = [
 
 const BILLING_BASE = [
   { key: "awb", label: "AWB", fmt: num },
+  { key: "date", label: "Pickup date", fmt: fmtDate },
   { key: "item", label: "Item shipped", fmt: num },
   { key: "status", label: "Status", fmt: num },
   { key: "zone", label: "Zone", fmt: num },
@@ -34,13 +40,6 @@ const BILLING_BASE = [
 
 /** Shipments with more than one product / a quantity. */
 export const MULTIPLE_COLUMNS = BILLING_BASE;
-
-/** Single-product shipments not found in CRM. */
-export const UNMATCHED_COLUMNS = [
-  ...BILLING_BASE.slice(0, 2),
-  { key: "reason", label: "Reason", fmt: num },
-  ...BILLING_BASE.slice(2),
-];
 
 export const toTableData = (rows, columns = COLUMNS) => ({
   head: columns.map((c) => c.label),

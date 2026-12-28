@@ -26,7 +26,8 @@ export default function Header({ crm, onSync }) {
       </nav>
       <div className="topbar-right">
         <span className={`conn ${badge.cls}`}>
-          <i /> {badge.text}
+          <i /> <span className="conn-long">{badge.text}</span>
+          <span className="conn-short">{{ ok: "Connected", bad: "Not connected", wait: "Connecting…" }[badge.cls]}</span>
         </span>
         {crm.state === "ok" && <span className="synced">Last synced: {time(crm.fetchedAt)}</span>}
         <button className="icon-btn" onClick={onSync} disabled={loading} title="Sync from CRM" aria-label="Sync from CRM">

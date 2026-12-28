@@ -16,6 +16,28 @@ export function toNum(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Pickup date -> "2026-11-26" (sorts correctly as text), or "" if unreadable.
+ *  Accepts 11/26/2026 (the billing sheet), 2026-11-26, a Date or an Excel serial. */
+export function toDate(v) {
+  const make = (y, m, d) =>
+    m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "";
+  if (v instanceof Date) return isNaN(v) ? "" : make(v.getFullYear(), v.getMonth() + 1, v.getDate());
+  const s = clean(v);
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return make(m[1], Number(m[2]), Number(m[3]));
+  m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})\b/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    const year = m[3].length === 2 ? "20" + m[3] : m[3];
+    return a > 12 ? make(year, b, a) : make(year, a, b); // month first, unless that is impossible
+  }
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 86400000);
+    return make(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+  }
+  return "";
+}
+
 const norm = (h) => clean(h).toLowerCase().replace(/[^a-z0-9]/g, "");
 
 function findCol(headers, candidates) {
@@ -56,6 +78,7 @@ const BILLING_COLS = {
   rto: ["chargerto"],
   dto: ["chargedto"],
   total: ["totalamount", "total"],
+  pickup: ["pickupdate"],
 };
 
 /** Billing sheet (CVC & pickup details): item shipped, charged weight, zone, charges, total. */
@@ -72,6 +95,7 @@ export function readBilling(rows) {
       chargedWeight: toNum(get(r, "weight")),
       billedFreight: (toNum(get(r, "dl")) || 0) + (toNum(get(r, "rto")) || 0) + (toNum(get(r, "dto")) || 0),
       billedTotal: toNum(get(r, "total")),
+      date: toDate(get(r, "pickup")),
     }))
     .filter((b) => b.awb);
 }

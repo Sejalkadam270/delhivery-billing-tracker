@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 const FIELDS = [
   { key: "dphPct", label: "DPH (fuel)%", suffix: "%", step: 0.01 },
   { key: "peak", label: "Peak charge", prefix: "₹", step: 0.5 },
@@ -7,8 +9,14 @@ const FIELDS = [
 
 /** Formula line with the editable rates (replaces the old Settings box). */
 export default function FormulaBar({ value, onChange }) {
+  const [open, setOpen] = useState(false); // only used on tablet and phone
   return (
-    <section className="formula">
+    <section className={`formula ${open ? "open" : ""}`}>
+      <button className="formula-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span>{open ? "⌄" : "›"}</span>
+        <strong>Formula &amp; Configuration</strong>
+        <span className="muted">(DPH: {value.dphPct}% · GST: {value.gstPct}%)</span>
+      </button>
       <div className="formula-text">
         <strong>Formula:</strong> Estimated total = (Card freight + DPH% + Peak) + GST
       </div>

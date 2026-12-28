@@ -89,8 +89,8 @@ export default function ListSection({ title, note, rows, columns, exportName }) 
                 </tr>
               </thead>
               <tbody>
-                {visible.map((r) => (
-                  <tr key={r.awb}>
+                {visible.map((r, i) => (
+                  <tr key={`${r.awb}-${i}`}>
                     {columns.map((c) => (
                       <td key={c.key} className={c.numeric ? "num" : ""}>
                         <Cell column={c} row={r} />

@@ -12,11 +12,11 @@ export default function SummaryStrip({ billing, onFile, crm, onSync, stats }) {
   const loading = crm.state === "loading";
 
   const figures = [
-    { label: "AWBs", value: billing ? num(billing.rows.length) : "—" },
-    { label: "Matched", value: stats ? num(stats.matched) : "—" },
-    { label: "Overcharged", value: stats ? num(stats.overcharged) : "—", red: true },
-    { label: "Extra freight", value: stats ? inr(stats.extraFreight) : "—" },
-    { label: "Total diff", value: stats ? inr(stats.extraTotal) : "—" },
+    { id: "awbs", label: "Total AWBs", value: billing ? num(billing.rows.length) : "—" },
+    { id: "matched", label: "Matched", value: stats ? num(stats.matched) : "—" },
+    { id: "over", label: "Overcharged", value: stats ? num(stats.overcharged) : "—", red: true },
+    { id: "freight", label: "Extra freight", value: stats ? inr(stats.extraFreight) : "—" },
+    { id: "diff", label: "Total diff", value: stats ? inr(stats.extraTotal) : "—" },
   ];
 
   return (
@@ -75,7 +75,7 @@ export default function SummaryStrip({ billing, onFile, crm, onSync, stats }) {
 
       <div className="figures">
         {figures.map((f) => (
-          <div key={f.label} className="figure">
+          <div key={f.label} className={`figure figure-${f.id}`}>
             <strong className={f.red ? "red" : ""}>{f.value}</strong>
             <span>{f.label}</span>
           </div>
