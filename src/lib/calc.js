@@ -125,6 +125,8 @@ export function compareShipments(billing, productMap, settings = DEFAULT_SETTING
     rows.push({
       awb: b.awb,
       product: product.name,
+      item: b.item, // name in the billing sheet
+      autoMatched: Boolean(cls.auto),
       status: b.status,
       chargeType: services.join(" + "),
       zone: b.zone,

@@ -22,6 +22,14 @@ export function Cell({ column, row, onSelect }) {
   if (column.key === "status" && text) {
     return <span className={`pill pill-${String(v).toLowerCase().replace(/[^a-z]/g, "")}`}>{text}</span>;
   }
+  if (column.key === "product" && row.autoMatched) {
+    return (
+      <>
+        {text} <span className="auto-tag" title={`Billing sheet: ${row.item}`}>Auto-matched</span>
+        <span className="auto-from">from "{row.item}"</span>
+      </>
+    );
+  }
   // Only compared shipments have a calculation to open.
   if (column.key === "awb" && onSelect) {
     return (

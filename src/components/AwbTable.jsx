@@ -91,6 +91,7 @@ export default function AwbTable({ result, onSelect }) {
         (!q ||
           r.awb.toLowerCase().includes(q) ||
           String(r.product || "").toLowerCase().includes(q) ||
+          String(r.item || "").toLowerCase().includes(q) ||
           String(r.status || "").toLowerCase().includes(q)) &&
         (!zone || String(r.zone).trim().toUpperCase() === zone) &&
         (!status || r.status === status);

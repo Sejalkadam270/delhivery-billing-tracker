@@ -86,7 +86,11 @@ export default function AwbDetail({ row, settings, onClose }) {
 
         <div className="drawer-body">
           <div className="facts">
-            <div><span>Product</span><strong>{row.product}</strong></div>
+            <div>
+              <span>Product</span>
+              <strong>{row.product}</strong>
+              {row.autoMatched && <span>Auto-matched from "{row.item}" in the billing sheet. Check it before claiming.</span>}
+            </div>
             <div><span>Status · Type · Zone</span><strong>{row.status} · {row.chargeType} · {row.zone}</strong></div>
             <div><span>Actual weight (CRM)</span><strong>{g(row.declaredWeight)}</strong></div>
             <div><span>Charged weight</span><strong>{row.chargedWeight == null ? "—" : g(row.chargedWeight)}</strong></div>

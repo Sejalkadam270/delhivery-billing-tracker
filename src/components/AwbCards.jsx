@@ -18,6 +18,11 @@ export default function AwbCards({ rows, onSelect }) {
                 {r.status && <span className={`pill pill-${r.status.toLowerCase().replace(/[^a-z]/g, "")}`}>{r.status}</span>}
               </span>
               <span className="card-line">Product: {r.product || "—"}</span>
+              {r.autoMatched && (
+                <span className="card-line">
+                  <span className="auto-tag">Auto-matched</span> from "{r.item}"
+                </span>
+              )}
               <span className="card-line">Pickup: {fmtDate(r.date) || "—"}</span>
               {compared ? (
                 <>
